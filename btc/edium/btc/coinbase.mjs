@@ -45,7 +45,7 @@ export function buildJwt(keyName, keyObj, method, path, now = Date.now()) {
 export class CoinbaseClient {
   constructor({ fetchImpl = globalThis.fetch, keyName = process.env.COINBASE_API_KEY_NAME,
     privateKey = process.env.COINBASE_API_PRIVATE_KEY, product = 'BTC-EUR', retries = 3 } = {}) {
-    this.fetch = fetchImpl; this.product = product; this.retries = retries;
+    this.fetch = fetchImpl; this.productId = product; this.retries = retries;
     this.keyName = keyName || null;
     this.keyObj = keyName && privateKey ? loadKey(privateKey) : null;
   }
@@ -78,13 +78,13 @@ export class CoinbaseClient {
 
   // ----- publiek -----
   async product() {
-    const p = await this.request('GET', `/market/products/${this.product}`);
+    const p = await this.request('GET', `/market/products/${this.productId}`);
     return { price: +p.price, baseIncrement: +p.base_increment, quoteIncrement: +p.quote_increment,
       baseMinSize: +p.base_min_size, status: p.status, tradingDisabled: !!p.trading_disabled };
   }
 
   async bestBidAsk() {
-    const j = await this.request('GET', `/market/product_book?product_id=${this.product}&limit=1`);
+    const j = await this.request('GET', `/market/product_book?product_id=${this.productId}&limit=1`);
     const b = j?.pricebook;
     return { bid: +b?.bids?.[0]?.price, ask: +b?.asks?.[0]?.price, time: Date.parse(b?.time) || Date.now() };
   }
@@ -96,7 +96,7 @@ export class CoinbaseClient {
     const start = Math.floor(startMs / 1000);
     while (end > start) {
       const a = Math.max(start, end - sec * 300);
-      const j = await this.request('GET', `/market/products/${this.product}/candles?start=${a}&end=${end}&granularity=${g}&limit=350`);
+      const j = await this.request('GET', `/market/products/${this.productId}/candles?start=${a}&end=${end}&granularity=${g}&limit=350`);
       for (const c of j?.candles ?? []) {
         const x = { t: +c.start * 1000, o: +c.open, h: +c.high, l: +c.low, c: +c.close, v: +c.volume };
         out.set(x.t, x);
@@ -114,7 +114,7 @@ export class CoinbaseClient {
   createOrder(body) { return this.request('POST', '/orders', { body, auth: true }); }
   cancelOrders(ids) { return this.request('POST', '/orders/batch_cancel', { body: { order_ids: ids }, auth: true }); }
   getOrder(id) { return this.request('GET', `/orders/historical/${encodeURIComponent(id)}`, { auth: true }); }
-  listOpenOrders() { return this.request('GET', `/orders/historical/batch?product_ids=${this.product}&order_status=OPEN`, { auth: true }); }
+  listOpenOrders() { return this.request('GET', `/orders/historical/batch?product_ids=${this.productId}&order_status=OPEN`, { auth: true }); }
   accounts() { return this.request('GET', '/accounts?limit=250', { auth: true }); }
 }
 

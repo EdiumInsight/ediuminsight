@@ -411,3 +411,13 @@ test('cloud: EDIUM_BTC_START rekent de eerste meetreeks door vanaf de startdatum
     assert.equal(st2.newBars, 0, 'tweede run: niets dubbel');
   } finally { delete process.env.EDIUM_BTC_START; }
 });
+
+test('CoinbaseClient: product() blijft een methode als het product is opgegeven', async () => {
+  const calls = [];
+  const fetchImpl = async (url) => { calls.push(url); return { ok: true, status: 200, text: async () => JSON.stringify({ price: '90000', base_increment: '0.00000001', quote_increment: '0.01', base_min_size: '0.000001', status: 'online', trading_disabled: false }) }; };
+  const c = new CoinbaseClient({ fetchImpl, keyName: null, product: 'BTC-EUR' });
+  const p = await c.product();
+  assert.equal(p.status, 'online');
+  assert.equal(p.quoteIncrement, 0.01);
+  assert.match(calls[0], /\/market\/products\/BTC-EUR$/);
+});
