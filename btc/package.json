@@ -1,0 +1,12 @@
+{
+  "name": "edium-btc",
+  "private": true,
+  "type": "module",
+  "description": "Edium Insight | Bitcoin paper-bot (BTC futures long/short, max 4x) op GitHub Actions",
+  "engines": { "node": ">=22.13.0" },
+  "scripts": {
+    "test": "node --test test/btc.test.mjs",
+    "once": "node edium/btc/run.mjs once",
+    "serve": "node edium/btc/server.mjs"
+  }
+}

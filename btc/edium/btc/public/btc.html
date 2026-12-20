@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edium Insight · Bitcoin (paper)</title>
+<link rel="stylesheet" href="btc.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><strong>Edium Insight</strong> <span>Bitcoin · BTC-EUR</span> <span class="badge paper" id="mode">PAPER</span></div>
+  <div class="chips" id="chips" aria-live="polite"></div>
+</header>
+<div id="alert" class="alert" hidden></div>
+<main>
+  <section class="cards">
+    <article class="card"><h2>Weekportfolio</h2><div class="big" id="equity">–</div><div id="pnl" class="sub">–</div><div class="muted" id="weekLabel">–</div></article>
+    <article class="card"><h2>Gerealiseerd / open</h2><div class="pair"><span>Gerealiseerd</span><b id="realized">–</b></div><div class="pair"><span>Open resultaat</span><b id="unrealized">–</b></div><div class="pair"><span>Kosten + slippage</span><b id="fees">–</b></div></article>
+    <article class="card"><h2>Tegen kopen-en-houden</h2><div class="pair"><span>Bot</span><b id="botPct">–</b></div><div class="pair"><span>Kopen-en-houden</span><b id="bhPct">–</b></div><div class="pair"><span>Verschil</span><b id="diff">–</b></div></article>
+    <article class="card"><h2>Waarom handelt of wacht de bot?</h2><div id="decision" class="decision">–</div><div class="muted" id="decisionMeta"></div></article>
+  </section>
+  <section class="grid2">
+    <article class="card"><h2>Equity deze week <span class="muted">(bot vs. kopen-en-houden)</span></h2><svg id="chart" viewBox="0 0 600 180" role="img" aria-label="Equity deze week"></svg></article>
+    <article class="card"><h2>Open risico</h2><div id="position">–</div></article>
+  </section>
+  <section class="grid3">
+    <article class="card"><h2>Per dag (deze week)</h2><table id="days"><thead><tr><th>Dag</th><th class="r">Resultaat</th><th class="r">%</th></tr></thead><tbody></tbody></table></article>
+    <article class="card"><h2>Strategieën (schaduw, € 1000/week)</h2><table id="shadow"><thead><tr><th>Strategie</th><th class="r">Week</th><th class="r">Trades</th><th class="r">PF</th></tr></thead><tbody></tbody></table></article>
+    <article class="card"><h2>Afgelopen weken (officieel)</h2><table id="weeks"><thead><tr><th>Week</th><th>Strategie</th><th class="r">Resultaat</th><th class="r">%</th></tr></thead><tbody></tbody></table></article>
+  </section>
+  <section class="card"><h2>Trades deze week</h2><table id="trades"><thead><tr><th>Instap</th><th class="r">Prijs</th><th class="r">SL</th><th class="r">TP</th><th>Uitstap</th><th class="r">Prijs</th><th>Reden</th><th class="r">Netto</th><th class="r">R</th></tr></thead><tbody></tbody></table></section>
+  <section class="card"><h2>Logboek</h2><ul id="notes" class="notes"></ul></section>
+  <p class="foot">Paper trading op live Coinbase-candles met gesimuleerde kosten. Geen echte orders. Geen garantie voor toekomstige resultaten.</p>
+</main>
+<script src="config.js"></script>
+<script src="btc.js"></script>
+</body>
+</html>

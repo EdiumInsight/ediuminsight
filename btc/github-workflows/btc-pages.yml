@@ -1,0 +1,42 @@
+name: Edium BTC overzicht (GitHub Pages)
+
+on:
+  push:
+    branches: [main]
+    paths: ['btc/**', '.github/workflows/btc-pages.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test-en-publiceer:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Tests BTC-module
+        run: node --test btc/test/btc.test.mjs
+      - name: Pagina samenstellen
+        run: |
+          mkdir -p _site
+          cp btc/edium/btc/public/btc.html _site/index.html
+          cp btc/edium/btc/public/btc.css btc/edium/btc/public/btc.js _site/
+          echo "window.EDIUM_STATUS_URL = 'https://raw.githubusercontent.com/${{ github.repository }}/data/data/btc/status.json';" > _site/config.js
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
