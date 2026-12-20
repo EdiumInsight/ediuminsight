@@ -3,7 +3,7 @@
 // Waarden met "voorstel" zijn ontwerpkeuzes, geen bewezen instellingen.
 
 export const config = Object.freeze({
-  version: 'btc-1.2.0',
+  version: 'btc-1.3.0',
   product: 'BTC-EUR',            // enige toegestane markt
   mode: 'paper',                 // 'paper' | 'live' (live vereist drie sloten, zie live-broker.mjs)
   tz: 'Europe/Amsterdam',

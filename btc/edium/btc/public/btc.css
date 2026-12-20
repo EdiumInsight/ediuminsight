@@ -34,3 +34,25 @@ td.empty{color:var(--muted);text-align:center;white-space:normal}
 .notes{margin:0;padding-left:18px;max-height:160px;overflow:auto;font-size:12.5px}
 .foot{color:var(--muted);font-size:12px;margin:0}
 svg text{fill:var(--muted);font-size:11px}
+:root{--bg:#151618;--card:#1d1e21;--line:#36373b;--muted:#b3b3b8;--accent:#ff7849;--ink:#f6f3ef;--good:#71d9ae;--bad:#ff8f87;--warn:#efbc69}
+a{color:inherit;text-decoration:none}
+.top{padding:0 4%;background:#101113;justify-content:start;gap:22px}
+.brand,nav,.hero,.sectionhead,.markets a{display:flex;align-items:center}
+.brand{font:29px Georgia}.brand svg,.coin,#openFx{color:var(--accent)}.brand span{color:inherit}
+nav{margin-right:auto;gap:24px}nav a{padding:22px 0;color:var(--muted);border-bottom:2px solid transparent}nav a.active,nav a:hover{color:var(--ink);border-color:var(--accent)}
+button,.coin{border:1px solid var(--line);border-radius:50%;background:var(--bg);color:var(--accent);font-size:20px;width:36px;height:36px;display:grid;place-items:center;flex:none}button{cursor:pointer;color:inherit}
+main{width:94%;max-width:1580px;margin:auto;padding:16px 0;grid-template-columns:minmax(0,1fr);gap:20px}
+.hero,.sectionhead{justify-content:space-between;gap:10px}
+.hero{border-bottom:1px solid var(--line)}.hero svg{width:40%;max-width:510px;align-self:end}
+h1,.sectionhead h2{font:normal 42px/1.1 Georgia;margin:0 0 6px;letter-spacing:-.03em}
+.sectionhead h2{font-size:28px;color:inherit;text-transform:none}.sectionhead span,#clock,small{font:13px "Segoe UI";color:var(--muted);letter-spacing:0;display:block}.sectionhead h2 span{display:inline;margin-left:10px}
+.markets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.markets a,.card{background:var(--card);border:1px solid var(--line);border-radius:6px;padding:16px;overflow:auto}
+.markets a{gap:12px}.markets a:hover{border-color:var(--accent)}.right{margin-left:auto;text-align:right}.right strong,#fxCards article{font-size:18px;font-variant-numeric:tabular-nums}
+#fxPanel:not([hidden]),#btcPanel:not([hidden]){display:grid;gap:12px;grid-template-columns:minmax(0,1fr)}
+#fxPositions{white-space:pre-line}#fxQuotes td:last-child{white-space:normal}
+.notice,.alert{margin:0;border-left:3px solid var(--accent);background:#292323;padding:9px 14px}
+.chip{background:var(--card)}.foot{padding:16px 0;border-top:1px solid var(--line)}
+@media(max-width:900px){.top{gap:10px;padding-top:10px}.brand{margin-right:auto}nav{order:5;width:100%;justify-content:space-between;gap:6px}nav a{padding:8px 0}.markets{grid-template-columns:1fr}.hero svg{display:none}.hero{padding-bottom:10px}}
+@media(max-width:600px){.cards{grid-template-columns:1fr}.brand{font-size:22px}.hero h1{font-size:32px}#clock,.coin{display:none}.sectionhead h2 span{display:block;margin:4px 0}.markets a{padding:12px}.right strong{font-size:16px}.sectionhead{flex-wrap:wrap}.card{padding:12px}small{font-size:12px}}
+.overview.noFx #fxPanel{display:none}

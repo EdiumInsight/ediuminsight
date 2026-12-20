@@ -3,16 +3,33 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Edium Insight · Bitcoin (paper)</title>
+<title>Edium Insight · Markten · FX en Bitcoin</title>
 <link rel="stylesheet" href="btc.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><strong>Edium Insight</strong> <span>Bitcoin · BTC-EUR</span> <span class="badge paper" id="mode">PAPER</span></div>
-  <div class="chips" id="chips" aria-live="polite"></div>
+  <a class="brand" href="#overzicht"><svg width="40" height="36" viewBox="0 0 44 36" fill="none" stroke="currentColor" stroke-width="1.55" aria-hidden="true"><path d="M2 30 17 8l7 11 5-7 13 18H2Zm10 0 8-12 8 12M21 30l8-12 8 12M4 20a18 18 0 0 1 36 0M8 16a14.5 14.5 0 0 1 28 0"/></svg><strong>Edium</strong><span>Insight</span></a>
+  <nav aria-label="Markten"><a href="#overzicht">Overzicht</a><a href="#bitcoin">Bitcoin</a><a href="#forex">Forex</a><a href="#analyse">Resultaten</a></nav>
+  <span class="badge paper" id="mode">PAPER</span><button id="refresh" title="Gegevens vernieuwen" aria-label="Gegevens vernieuwen">↻</button>
 </header>
-<div id="alert" class="alert" hidden></div>
 <main>
+<section class="hero"><div><h1 id="title">Overzicht</h1><span class="muted" id="environment"></span></div>
+<svg viewBox="0 0 510 80" aria-hidden="true"><defs><pattern id="ridge" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(32)"><path d="M0 0V5" stroke="#96918a" stroke-width="2"/></pattern></defs><circle cx="310" cy="48" r="32" fill="#ed5528"/><path fill="#545459" d="M0 80L90 39 130 52 172 23 244 55 295 30 326 46 374 20 427 54 457 43 510 80Z"/><path fill="#17181a" d="M0 80L98 45 131 63 219 9 268 46 287 35 340 64 382 32 510 80Z"/><path fill="url(#ridge)" d="M0 80L98 45 131 63 219 9 188 52 223 35 252 63 287 35 270 72 382 32 355 65 409 52 510 80Z"/><path fill="#dedad4" d="M159 46L219 9 268 46 222 21 232 37 215 27 187 49 201 29Z"/></svg>
+<span id="clock"></span></section>
+<section class="markets">
+<a href="#bitcoin"><span class="coin">₿</span><div><b>Bitcoin · BTC/EUR</b><small id="tickMeta">Coinbase · verbinden…</small></div><div class="right"><strong id="tick">—</strong><small id="spread">Spotmarkt</small></div></a>
+<a href="#forex"><span class="coin">FX</span><div><b>Forex · OANDA</b><small id="fxMeta">MT5 · demo</small></div><div class="right"><strong id="fxTop">—</strong><small id="fxSub">Privéverbinding</small></div></a>
+</section>
+<section id="fxPanel" hidden>
+<div class="sectionhead"><h2>Forex <span>OANDA TMS · MT5 demo</span></h2><a id="openFx" href="http://127.0.0.1:4318/" target="_blank" rel="noopener noreferrer">Open FX-app ↗</a></div>
+<div class="cards" id="fxCards"></div>
+<div id="fxInfo" class="notice"></div>
+<div class="grid2"><article class="card"><h2>Valutaparen</h2><table><thead><tr><th>Paar</th><th>Bied</th><th>Laat</th><th>Beoordeling</th></tr></thead><tbody id="fxQuotes"></tbody></table></article><article class="card"><h2>Posities van de bot</h2><div id="fxPositions"></div></article></div>
+</section>
+<section id="btcPanel">
+<div class="sectionhead"><h2>Bitcoin <span>Coinbase · BTC/EUR</span></h2><span id="asof"></span></div>
+<div class="chips" id="chips" aria-live="polite"></div>
+<div id="alert" class="alert" hidden></div>
   <section class="cards">
     <article class="card"><h2>Weekportfolio</h2><div class="big" id="equity">–</div><div id="pnl" class="sub">–</div><div class="muted" id="weekLabel">–</div></article>
     <article class="card"><h2>Gerealiseerd / open</h2><div class="pair"><span>Gerealiseerd</span><b id="realized">–</b></div><div class="pair"><span>Open resultaat</span><b id="unrealized">–</b></div><div class="pair"><span>Kosten + slippage</span><b id="fees">–</b></div></article>
@@ -23,16 +40,18 @@
     <article class="card"><h2>Equity deze week <span class="muted">(bot vs. kopen-en-houden)</span></h2><svg id="chart" viewBox="0 0 600 180" role="img" aria-label="Equity deze week"></svg></article>
     <article class="card"><h2>Open risico</h2><div id="position">–</div></article>
   </section>
-  <section class="grid3">
+  <section class="grid3" id="analysis">
     <article class="card"><h2>Per dag (deze week)</h2><table id="days"><thead><tr><th>Dag</th><th class="r">Resultaat</th><th class="r">%</th></tr></thead><tbody></tbody></table></article>
     <article class="card"><h2>Strategieën (schaduw, € 1000/week)</h2><table id="shadow"><thead><tr><th>Strategie</th><th class="r">Week</th><th class="r">Trades</th><th class="r">PF</th></tr></thead><tbody></tbody></table></article>
-    <article class="card"><h2>Afgelopen weken (officieel)</h2><table id="weeks"><thead><tr><th>Week</th><th>Strategie</th><th class="r">Resultaat</th><th class="r">%</th></tr></thead><tbody></tbody></table></article>
+    <article class="card"><h2>Afgesloten trainingsweken</h2><table id="weeks"><thead><tr><th>Week</th><th>Strategie</th><th class="r">Resultaat</th><th class="r">%</th></tr></thead><tbody></tbody></table></article>
   </section>
   <section class="card"><h2>Trades deze week</h2><table id="trades"><thead><tr><th>Instap</th><th class="r">Prijs</th><th class="r">SL</th><th class="r">TP</th><th>Uitstap</th><th class="r">Prijs</th><th>Reden</th><th class="r">Netto</th><th class="r">R</th></tr></thead><tbody></tbody></table></section>
   <section class="card"><h2>Logboek</h2><ul id="notes" class="notes"></ul></section>
-  <p class="foot">Paper trading op live Coinbase-candles met gesimuleerde kosten. Geen echte orders. Geen garantie voor toekomstige resultaten.</p>
+</section>
+  <footer class="foot">Uitsluitend training · Geen orders met echt geld. BTC gebruikt spotprijzen als benadering voor futures, met gesimuleerde kosten en financiering. FX-demo en BTC-simulatie hebben gescheiden resultaten.</footer>
 </main>
 <script src="config.js"></script>
 <script src="btc.js"></script>
+<script src="markets.js"></script>
 </body>
 </html>

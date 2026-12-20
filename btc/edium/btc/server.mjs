@@ -4,7 +4,9 @@ import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { paths } from './run.mjs';
+import {collect} from './feed.mjs';
+import {fxStatus} from './fx.mjs';
+import { paths, cycle } from './run.mjs';
 import { BtcStore } from './store.mjs';
 import { buildReport } from './reports.mjs';
 
@@ -12,6 +14,7 @@ const PORT = Number(process.env.EDIUM_BTC_PORT || 4319);
 const pub = fileURLToPath(new URL('./public/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const P = paths();
+let feed;
 
 function send(res, status, body, type = 'application/json') {
   res.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
@@ -31,6 +34,9 @@ export const server = createServer((req, res) => {
     if (!['127.0.0.1', 'localhost'].some(n => host === `${n}:${PORT}`) || req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { error: 'Alleen lokale toegang.' });
     if (req.method !== 'GET') return send(res, 405, { error: 'Alleen lezen.' });
     const url = new URL(req.url, 'http://localhost'), path = url.pathname;
+    if(path==='/api/fx')return fxStatus().then(x=>send(res,200,x)).catch(()=>send(res,503,{error:'Geen actuele OANDA-demo'}));
+    if(path==='/api/quote')return send(res,200,feed?.get()??null);
+    if(path==='/markets.js')return send(res,200,readFileSync(join(pub,'markets.js')),'text/javascript');
     if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (path === '/' || path === '/btc.html') return send(res, 200, readFileSync(join(pub, 'btc.html')), types['.html']);
     if (path === '/config.js') return send(res, 200, 'window.EDIUM_STATUS_URL = null;', 'text/javascript');
@@ -53,6 +59,16 @@ export const server = createServer((req, res) => {
   } catch (e) { return send(res, 500, { error: e.message }); }
 });
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  server.listen(PORT, '127.0.0.1', () => console.log(`BTC-overzicht: http://127.0.0.1:${PORT}/`));
+export function start(){
+  server.listen(PORT,'127.0.0.1',()=>{
+    feed=collect(P.data);
+    console.log('Edium lokaal',PORT);
+    async function run(){
+      try { await cycle({P}); } catch {console.warn('Cyclus niet bevestigd');}
+      setTimeout(run,60000);
+    }
+    void run();
+  });
 }
+
+if(process.argv[1]===fileURLToPath(import.meta.url))start();

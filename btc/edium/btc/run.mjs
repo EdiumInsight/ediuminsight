@@ -15,7 +15,7 @@ import { assertConfig, config as spotCfg, futuresConfig } from './config.mjs';
 // EDIUM_BTC_MARKET=futures kiest de futures-modus (long/short, max 4x) — alleen paper.
 const baseCfg = process.env.EDIUM_BTC_MARKET === 'futures' ? futuresConfig(spotCfg) : spotCfg;
 import { CoinbaseClient } from './coinbase.mjs';
-import { CoinbaseBroker } from './live-broker.mjs';
+import {validCandle} from './candles.mjs';
 import { BtcStore } from './store.mjs';
 import { halt, newEngine, processBars, resume, snapshot } from './engine.mjs';
 import { buildReport } from './reports.mjs';
@@ -68,15 +68,17 @@ async function notify(events, S, health) {
   try { await fetch('https://ntfy.sh/' + encodeURIComponent(topic), { method: 'POST', body: lines.join('\n'), headers: { Title: 'Edium BTC (paper)' }, signal: AbortSignal.timeout(10000) }); } catch { /* melding is niet kritiek */ }
 }
 
-export async function cycle({ P = paths(), cfg = baseCfg, client = new CoinbaseClient({ product: baseCfg.product }), now = Date.now(), log = console.log } = {}) {
+export async function cycle({ P = paths(), cfg = baseCfg, client = new CoinbaseClient({ product: baseCfg.product, keyName:null, privateKey:null }), now = Date.now(), log = console.log } = {}) {
   assertConfig(cfg);
-  if (cfg.mode !== 'paper') throw new Error('Deze kandidaat draait alleen paper. Live vereist een apart, goedgekeurd installatiebesluit.');
+  if (cfg.mode !== 'paper' || cfg.product !== 'BTC-EUR') throw new Error('Deze kandidaat draait alleen paper. Live vereist een apart, goedgekeurd installatiebesluit.');
   const store = new BtcStore(P.db);
   const prevStatus = existsSync(P.status) ? JSON.parse(readFileSync(P.status, 'utf8')) : {};
   const health = { lastRun: now, source: 'Coinbase Advanced (publieke marktdata)', product: cfg.product, errors: [] };
   try {
     let S = store.load() ?? newEngine(cfg);
+    if(S.mode !== 'paper' || S.product !== cfg.product) throw Error('Onverwacht type opgeslagen simulatie');
     if ((S.market ?? 'spot') !== (cfg.market ?? 'spot') && S.lastT != null) throw new Error(`Markt gewijzigd (${S.market ?? 'spot'} → ${cfg.market ?? 'spot'}). Start een nieuwe meetreeks met een lege data/btc-map.`);
+    if(S.version!==cfg.version){S.previousVersion=S.version; S.version=cfg.version; S.versionChangedAt=now;}
     S.market = cfg.market ?? 'spot';
     let runCfg = cfg;
     try {
@@ -92,9 +94,10 @@ export async function cycle({ P = paths(), cfg = baseCfg, client = new CoinbaseC
     const m15From = start != null ? start - 3600e3 : Math.max(now - 7 * D, (last('m15') ?? now - 3 * D) - 3600e3);
     const h1From = start != null ? start - 45 * D : Math.max(now - 45 * D, (last('h1') ?? now - 45 * D) - 3 * 3600e3);
     const d1From = (last('d1') ?? (start ?? now) - 320 * D) - 2 * D;
-    store.addCandles('m15', await client.candles('m15', m15From, now));
-    store.addCandles('h1', await client.candles('h1', h1From, now));
-    store.addCandles('d1', await client.candles('d1', d1From, now));
+    for (const [span,from] of [['m15',m15From], ['h1',h1From], ['d1',d1From]]) {
+      const bars=await client.candles(span,from,now);
+      store.addCandles(span,bars.filter(x=>validCandle(x) && x.t+cfg.bar[span]<=now));
+    }
 
     const from15 = Math.min(now - 8 * D, start != null ? start - 3600e3 : Infinity, S.lastT != null ? S.lastT - 3600e3 : Infinity);
     const data = { m15: store.candles('m15', from15), h1: store.candles('h1', Math.min(now, start ?? now) - 60 * D), d1: store.candles('d1', 0) };
@@ -108,31 +111,22 @@ export async function cycle({ P = paths(), cfg = baseCfg, client = new CoinbaseC
     health.dataStale = !lastBar || health.lastCandleClose < expectedClose - cfg.bar.m15;
 
     const stopRequested = existsSync(P.stop);
-    const r = processBars(S, data, now, runCfg, start != null ? { startAt: start } : {});
-    if (health.dataStale && S.books) {
-      // Verouderde data: geen nieuwe instappen tot data weer vers is (bestaande posities blijven bewaakt).
-      for (const b of Object.values(S.books)) if (b.pending && b.pending.type === 'market') b.pending = null;
-      health.errors.push('Koersdata verouderd: nieuwe instappen geblokkeerd');
-    }
+    if(health.dataStale) health.errors.push('Koersdata verouderd: nieuwe instappen geblokkeerd');
+    if(health.tradingDisabled || (health.productStatus && health.productStatus!=='online'))
+      health.errors.push('Product niet beschikbaar');
+    const blocked=stopRequested || health.errors.length>0;
+    const r=processBars(S,data,now,runCfg,{startAt:start,blocked});
     const events = [...r.events];
     if (stopRequested && !S.halted) events.push(...halt(S, now, 'STOP-bestand gevonden', runCfg).map(t => ({ type: 'trade', ...t })));
     if (!stopRequested && S.halted?.reason === 'STOP-bestand gevonden') resume(S, now);
 
-    // Optioneel: elke nieuwe order ook laten controleren door Coinbase (preview, voert niets uit).
-    if (process.env.EDIUM_BTC_PREVIEW === '1' && client.hasKey) {
-      const broker = new CoinbaseBroker({ client, cfg: runCfg, approvalFile: P.approval });
-      for (const ev of events.filter(x => x.type === 'order' && x.book === 'official')) {
-        try { const pv = await broker.preview({ ...ev.order, type: ev.action.includes('markt') ? 'market' : 'limit' }, `edium-btc-${ev.t}`); ev.preview = { ok: pv.ok, errs: pv.errs }; }
-        catch (e) { ev.preview = { ok: false, error: e.message }; }
-      }
-    }
     store.save(S, events, now);
     await notify(events, S, health);
     const reports = writeReports(P, S, now);
     store.save(S, [], now);
     const snap = snapshot(S, runCfg);
     const hourlyCurve = b => (b?.curve ?? []).filter(([t], i, a) => t % 3600e3 === 0 || i === a.length - 1);
-    const status = { ...health, ok: health.errors.length === 0, lastOk: now, failStreak: 0, newBars: r.processed, snapshot: snap,
+    const status = { ...health, previousVersion:S.previousVersion, versionChangedAt:S.versionChangedAt, ok: health.errors.length === 0, lastOk: health.errors.length ? prevStatus.lastOk??null : now, failStreak: health.errors.length ? (prevStatus.failStreak??0)+1 : 0, newBars: r.processed, snapshot: snap,
       week: reports.week.btc, day: reports.day.btc,
       curve: { official: hourlyCurve(S.books.official), benchmark: hourlyCurve(S.books.benchmark), startEq: S.books.official.startEq },
       archive: (S.weeks.official ?? []).slice(-12).map(w => ({ week: w.label, strategy: w.strategy, pnl: w.pnl, pct: w.pct, partial: w.partial })) };
@@ -153,7 +147,7 @@ async function main(cmd = 'once') {
   if (cmd === 'stop') { writeFileSync(P.stop, new Date().toISOString()); console.log('STOP-bestand gezet: volgende cyclus sluit posities en blokkeert instappen.'); return; }
   if (cmd === 'resume') { rmSync(P.stop, { force: true }); console.log('STOP-bestand verwijderd: volgende cyclus hervat.'); return; }
   if (cmd === 'status') { console.log(existsSync(P.status) ? readFileSync(P.status, 'utf8') : 'Nog geen status.'); return; }
-  if (cmd === 'once') { await cycle({ P }).catch(() => { process.exitCode = 1; }); return; }
+  if (cmd === 'once') { await cycle({ P }).then(s=>{if(!s.ok)process.exitCode=1}).catch(() => { process.exitCode = 1; }); return; }
   if (cmd === 'loop') {
     let stopped = false;
     process.on('SIGINT', () => { stopped = true; console.log('Stoppen na deze cyclus...'); });

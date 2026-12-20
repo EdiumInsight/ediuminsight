@@ -14,14 +14,18 @@ let S = null, fetchError = null, fetchedAt = 0;
 
 function chips() {
   const now = Date.now(), c = [];
-  if (!S) { $('chips').innerHTML = `<span class="chip bad">Status onbekend${fetchError ? ': ' + esc(fetchError) : ''}</span>`; return; }
+  if (!S) { $('alert').hidden=false; $('alert').textContent='Trainingsresultaten niet beschikbaar.'; $('chips').innerHTML = `<span class="chip bad">Status onbekend${fetchError ? ': ' + esc(fetchError) : ''}</span>`; return; }
   const runAge = now - S.lastRun, dataAge = S.lastCandleClose ? now - S.lastCandleClose : null;
-  const lateAfter = window.EDIUM_STATUS_URL ? 45 * 60e3 : 180e3; // GitHub Actions: runs ~5 min, soms 15–30 min te laat; raw-cache ~5 min
-  c.push(runAge > lateAfter ? ['bad', `Runner: laatste cyclus ${ago(runAge)} geleden`] : S.ok ? ['ok', `Runner actief (${ago(runAge)})`] : ['warn', 'Runner: ' + (S.lastError || S.errors?.[0] || 'fout')]);
-  c.push(dataAge == null ? ['bad', 'Koersdata onbekend'] : dataAge > lateAfter + 15 * 60e3 ? ['bad', `Koersdata ${ago(dataAge)} oud`] : ['ok', `Koersdata vers (${ago(dataAge)})`]);
-  const b = S.snapshot?.books?.official, blocked = S.snapshot?.halted ? 'Kill switch actief' : b?.weekLocked ? 'Weekverlieslimiet' : b?.dayLocked ? 'Dagverlieslimiet' : b?.pauseUntil > now ? 'Pauze na verliesreeks' : S.snapshot?.champion === 'none' ? 'Geen geschikte strategie' : (dataAge == null || dataAge > lateAfter + 15 * 60e3) ? 'Data niet vers' : null;
-  c.push(blocked ? ['warn', 'Nieuwe instappen geblokkeerd: ' + blocked] : ['ok', 'Nieuwe instappen toegestaan']);
-  c.push(b?.position ? ['ok', 'Positie bewaakt (SL/TP actief)'] : ['ok', 'Geen open positie']);
+  const stale=!!fetchError||!S.ok||S.dataStale||S.tradingDisabled||!Number.isFinite(runAge)||runAge<0||runAge>(window.EDIUM_STATUS_URL?1200000:180000)||dataAge==null||dataAge<0||dataAge>=1800000;
+  const b=S.snapshot?.books?.official;
+  const blocked=stale?"Training niet actueel":S.snapshot?.halted?"Gestopt":b?.weekLocked?"Weeklimiet":b?.dayLocked?"Daglimiet":b?.pauseUntil>now?"Verliespauze":S.snapshot?.champion==="none"?"Geen strategie":null;
+  c.push(stale?["bad","Laatste meting controleren"]:["ok","Training actief"]);
+  c.push([stale?"warn":"ok","Cyclus "+ago(runAge)+" geleden"]);
+  c.push([stale?"warn":"ok",dataAge==null?"Candle onbekend":"15m-candle · "+ago(dataAge)+" oud"]);
+  c.push(blocked?["warn",blocked]:["ok","Simulatie gereed"]);
+  c.push(stale?["warn","Positiestatus onbevestigd"]:b?.position?["ok","Paperpositie open"]:["ok","Geen open positie"]);
+  if(S.snapshot?.gaps)c.push(["warn",S.snapshot.gaps+" ontbrekende candles"]);
+  $('asof').textContent=S.lastCandleClose?"Cijfers t/m "+tf.format(S.lastCandleClose)+" NL":"Geen candle";
   $('chips').innerHTML = c.map(([k, t]) => `<span class="chip ${k}">${esc(t)}</span>`).join('');
   const urgent = c.find(([k]) => k === 'bad');
   $('alert').hidden = !urgent; if (urgent) $('alert').textContent = urgent[1] + '. Cijfers hieronder kunnen achterlopen.';
@@ -47,7 +51,7 @@ function render() {
   const off = S.snapshot.books.official, w = S.week, now = Date.now();
   $('mode').textContent = (S.snapshot.mode || 'paper').toUpperCase();
   $('equity').textContent = eur(off.equity);
-  $('pnl').innerHTML = `<span class="${cls(off.pnl)}">${eur(off.pnl)} (${pc(off.pct * 100)})</span> sinds maandag`;
+  $('pnl').innerHTML = `<span class="${cls(off.pnl)}">${eur(off.pnl)} (${pc(off.pct * 100)})</span> ${off.partial?"sinds start":"sinds maandag"}`;
   $('weekLabel').textContent = `Start ${eur(off.startEq)} op ${df.format(off.weekStart)}${off.partial ? ' (deelweek: module startte midweeks)' : ''}`;
   $('realized').innerHTML = `<span class="${cls(off.realized)}">${eur(off.realized)}</span>`;
   $('unrealized').innerHTML = `<span class="${cls(off.unrealized)}">${eur(off.unrealized)}</span>`;
@@ -64,7 +68,7 @@ function render() {
     <div class="pair"><span>Instap</span><b>${eur(p.entry)}</b></div><div class="pair"><span>Stop-loss</span><b>${eur(p.stop)}</b></div>
     <div class="pair"><span>Take-profit</span><b>${eur(p.target)}</b></div><div class="pair"><span>Risico bij SL</span><b>${eur(p.riskEur)}</b></div>
     <div class="muted">Sinds ${tf.format(p.entryT)} · ${esc(p.reason)}</div>`
-    : off.pending ? `<div>Limietorder open: koop ${off.pending.qty.toFixed(6)} BTC tot ${eur(off.pending.price)}, SL ${eur(off.pending.stop)}, TP ${eur(off.pending.target)}</div>`
+    : off.pending ? `<div>Paperorder · ${off.pending.side==='short'?'short':'long'} ${off.pending.qty.toFixed(6)} BTC tot ${eur(off.pending.price)}, SL ${eur(off.pending.stop)}, TP ${eur(off.pending.target)}</div>`
     : '<div class="muted">Geen open positie of order. Risico nu: € 0,00.</div>';
   // Per dag uit de uurcurve
   const days = new Map(); let prev = off.startEq;
@@ -81,7 +85,7 @@ function render() {
 async function load() {
   // Lokaal: /api/btc/status. GitHub Pages: status.json uit de data-branch (window.EDIUM_STATUS_URL in config.js).
   const url = window.EDIUM_STATUS_URL ? window.EDIUM_STATUS_URL + '?t=' + Date.now() : '/api/btc/status';
-  try { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error((await r.json()).error || 'HTTP ' + r.status); S = await r.json(); fetchError = null; fetchedAt = Date.now(); }
+  try { const r = await fetch(url, { cache: 'no-store',signal:AbortSignal.timeout(9000) }); if (!r.ok) throw new Error((await r.json()).error || 'HTTP ' + r.status); const next=await r.json(); if(next.product!=='BTC-EUR'||next.snapshot?.mode!=='paper'||!next.snapshot?.books?.official||!Number.isFinite(next.lastRun)) throw Error('Onbevestigde simulatie'); S=next; fetchError = null; fetchedAt = Date.now(); }
   catch (e) { fetchError = e.message; }
   render();
 }

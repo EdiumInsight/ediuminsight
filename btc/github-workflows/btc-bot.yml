@@ -1,9 +1,10 @@
 name: Edium BTC bot
 
-# Draait de BTC-paperbot elke 5 minuten op de servers van GitHub, ook als je laptop uit staat.
-# De bot verwerkt elke gesloten candle van 15 minuten op volgorde: een late of overgeslagen run
-# verandert de uitkomst niet, alleen het moment waarop een trade wordt vastgelegd.
+# Geplande simulatie kan vertraagd zijn. Alleen de privéworker verzamelt ticks.
 on:
+  push:
+    branches: [main]
+    paths: ['btc/edium/btc/**', '.github/workflows/btc-bot.yml']
   schedule:
     - cron: '2-57/5 * * * *'
   workflow_dispatch:
@@ -38,7 +39,12 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Test voor verwerking
+        if: github.event_name == 'push'
+        run: node --test btc/test/*.test.mjs
+
       - name: Toestand laden uit de data-branch
+        id: restore
         run: |
           mkdir -p state
           set +e
@@ -47,6 +53,7 @@ jobs:
           set -e
           if [ "$rc" -eq 0 ]; then
             git fetch --depth=1 origin data
+            echo "head=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
             git archive FETCH_HEAD | tar -x -C state
             test -s state/data/btc/btc.sqlite
           elif [ "$rc" -eq 2 ]; then
@@ -64,7 +71,7 @@ jobs:
         run: node btc/edium/btc/run.mjs once
 
       - name: Dagelijkse back-up (14 dagen)
-        if: always()
+        if: always() && steps.restore.outcome == 'success'
         run: |
           [ -s state/data/btc/btc.sqlite ] || exit 0
           mkdir -p state/backups
@@ -72,7 +79,7 @@ jobs:
           ls -1 state/backups | sort | head -n -14 | while read -r f; do rm -f "state/backups/$f"; done
 
       - name: Toestand opslaan in de data-branch
-        if: always()
+        if: always() && steps.restore.outcome == 'success'
         run: |
           [ -s state/data/btc/btc.sqlite ] || exit 0
           d=$(mktemp -d)
@@ -83,10 +90,10 @@ jobs:
           git config user.email "edium-btc-bot@users.noreply.github.com"
           git add -A
           git commit -qm "toestand $(date -u +%FT%TZ)"
-          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+          git push -q --force-with-lease=refs/heads/data:${{ steps.restore.outputs.head }} "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
 
       - name: Keepalive (GitHub schakelt planningen uit na 60 dagen zonder activiteit)
-        if: always()
+        if: always() && steps.restore.outcome == 'success'
         run: |
           last=$(git log -1 --format=%ct)
           if [ $(( $(date +%s) - last )) -gt $(( 40 * 86400 )) ]; then

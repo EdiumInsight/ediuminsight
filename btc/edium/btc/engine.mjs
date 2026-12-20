@@ -320,6 +320,13 @@ export function processBars(S, data, now, cfg = base, opts = {}) {
     note(S, first.t, `GESTART: paper-portfolio €${cfg.weekCapital} BTC-EUR (${S.mode}), champion ${S.champion} (startkeuze zonder bewijs)`);
   }
   const events = [];
+  const hold = () => {
+    for(const b of Object.values(S.books)) if(b.kind!=='benchmark'){
+      b.pending=null;
+      b.lastDecision={t:now,action:'WACHT',reason:'Onderbroken koersreeks, productcontrole of pauze'};
+    }
+  };
+  if(opts.blocked) hold();
   let processed = 0;
   for (const bar of m15) {
     if (bar.t <= S.lastT) continue;
@@ -330,10 +337,11 @@ export function processBars(S, data, now, cfg = base, opts = {}) {
       rollover(S, S.books.official.nextWeek, S.lastClose ?? bar.o, cfg);
       if (ws !== S.books.official.weekStart) openBooks(S, ws, cfg, true);
     }
+    if(missing>0 || opts.blocked) hold();
     for (const b of Object.values(S.books)) for (const tr of stepBook(b, bar, cfg)) events.push({ type: 'trade', ...tr });
     S.lastT = bar.t; S.lastClose = bar.c; processed++;
     const close = bar.t + M15;
-    if (close % H1 === 0) for (const d of decide(S, P, close, cfg, opts.evaluate)) events.push({ type: 'order', ...d });
+    if (!opts.blocked && missing===0 && close % H1 === 0) for (const d of decide(S, P, close, cfg, opts.evaluate)) events.push({ type: 'order', ...d });
   }
   return { processed, events };
 }
