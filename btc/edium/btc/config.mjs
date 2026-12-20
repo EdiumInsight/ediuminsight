@@ -32,7 +32,7 @@ export const config = Object.freeze({
     minStopAtr: 0.5,
     maxStopAtr: 3,
     maxOpen: 1,
-    maxDataAgeMs: 10 * 60e3,     // candle-gebaseerd: laatste 15m-candle mag hooguit 10 min oud zijn na sluiting
+    maxDataAgeMs: 10 * 60e3,     // signaalcontrole binnen de engine; de runner kijkt of er een 15m-candle ontbreekt
     extremeVolPct: 0.9,          // ATR-percentiel waarboven geen nieuwe trades
     breakEvenAtR: 1,             // SL naar break-even + kosten na +1R
   }),

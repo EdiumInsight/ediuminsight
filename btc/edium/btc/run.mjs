@@ -101,7 +101,11 @@ export async function cycle({ P = paths(), cfg = baseCfg, client = new CoinbaseC
     const lastBar = data.m15.filter(x => x.t + cfg.bar.m15 <= now).at(-1);
     health.lastCandleClose = lastBar ? lastBar.t + cfg.bar.m15 : null;
     health.dataAgeMs = lastBar ? now - health.lastCandleClose : null;
-    health.dataStale = !lastBar || health.dataAgeMs > cfg.risk.maxDataAgeMs;
+    // Verouderd = er ontbreekt een candle. De nieuwste 15m-candle mag nog onderweg zijn (Coinbase publiceert met
+    // enige vertraging, GitHub start runs soms later); één gemiste candle daarbovenop blokkeert nieuwe instappen.
+    // Zo hangt de uitkomst niet af van het tijdstip waarop een run toevallig start.
+    const expectedClose = Math.floor(now / cfg.bar.m15) * cfg.bar.m15;
+    health.dataStale = !lastBar || health.lastCandleClose < expectedClose - cfg.bar.m15;
 
     const stopRequested = existsSync(P.stop);
     const r = processBars(S, data, now, runCfg, start != null ? { startAt: start } : {});

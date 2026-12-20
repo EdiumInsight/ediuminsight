@@ -421,3 +421,16 @@ test('CoinbaseClient: product() blijft een methode als het product is opgegeven'
   assert.equal(p.quoteIncrement, 0.01);
   assert.match(calls[0], /\/market\/products\/BTC-EUR$/);
 });
+
+test('runner: verouderd = ontbrekende candle, niet het tijdstip van de run', async () => {
+  const D = synthetic({ days: 330, seed: 4 }), close = D.m15.at(-1).t + M;
+  const mk = () => { const home = mkdtempSync(join(tmpdir(), 'btc-age-'));
+    return { home, data: join(home, 'data', 'btc'), db: join(home, 'data', 'btc', 'btc.sqlite'), reports: join(home, 'data', 'btc', 'reports'),
+      status: join(home, 'data', 'btc', 'status.json'), stop: join(home, 'data', 'btc', 'STOP'), approval: join(home, 'data', 'btc', 'live-approval.json') }; };
+  // run 12 min na sluiting van de laatste candle (de volgende is nog niet klaar): vers
+  assert.equal((await cycle({ P: mk(), client: fakeClient(D), now: close + 12 * 60e3, log: () => {} })).dataStale, false);
+  // late run, 27 min na sluiting: de candle daarna had er nog onderweg mogen zijn -> nog vers
+  assert.equal((await cycle({ P: mk(), client: fakeClient(D), now: close + 27 * 60e3, log: () => {} })).dataStale, false);
+  // 31 min na sluiting: er ontbreekt een volledige candle -> verouderd
+  assert.equal((await cycle({ P: mk(), client: fakeClient(D), now: close + 31 * 60e3, log: () => {} })).dataStale, true);
+});
