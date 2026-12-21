@@ -31,7 +31,7 @@ env:
 jobs:
   run:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
 
@@ -41,6 +41,11 @@ jobs:
 
       - name: Test voor verwerking
         if: github.event_name == 'push'
+        env:
+          NTFY_TOPIC: ''
+          EDIUM_BTC_START: ''
+          EDIUM_BTC_MARKET: ''
+          EDIUM_BTC_HOME: ${{ runner.temp }}/btc-test
         run: node --test btc/test/*.test.mjs
 
       - name: Toestand laden uit de data-branch
@@ -52,10 +57,11 @@ jobs:
           rc=$?
           set -e
           if [ "$rc" -eq 0 ]; then
-            git fetch --depth=1 origin data
+            git fetch --depth=1 origin data || { sleep 10; git fetch --depth=1 origin data; }
             echo "head=$(git rev-parse FETCH_HEAD)" >> "$GITHUB_OUTPUT"
             git archive FETCH_HEAD | tar -x -C state
             test -s state/data/btc/btc.sqlite
+            node -e "const fs=require('node:fs');const file='state/data/btc/status.json';if(fs.existsSync(file)){const age=Math.floor((Date.now()-JSON.parse(fs.readFileSync(file)).lastRun)/60000);if(age>20)console.log('::warning::Vorige meting '+age+' minuten geleden. Controleer de ingehaalde candles.');}"
           elif [ "$rc" -eq 2 ]; then
             echo "Nog geen data-branch: eerste run, meetreeks start op $EDIUM_BTC_START."
           else
@@ -65,10 +71,24 @@ jobs:
 
       - name: Kill switch
         if: github.event_name == 'workflow_dispatch' && inputs.actie != 'run'
-        run: node btc/edium/btc/run.mjs ${{ inputs.actie }}
+        env:
+          ACTION: ${{ inputs.actie }}
+        run: |
+          case "$ACTION" in
+            stop|resume) node btc/edium/btc/run.mjs "$ACTION" ;;
+            *) exit 1 ;;
+          esac
 
       - name: Bot-cyclus
         run: node btc/edium/btc/run.mjs once
+        id: cycle
+        continue-on-error: true
+
+      - name: Eenmalige herstelpoging bij mislukte meting
+        if: steps.cycle.outcome == 'failure'
+        run: |
+          sleep 20
+          node btc/edium/btc/run.mjs once
 
       - name: Dagelijkse back-up (14 dagen)
         if: always() && steps.restore.outcome == 'success'
@@ -84,6 +104,8 @@ jobs:
           [ -s state/data/btc/btc.sqlite ] || exit 0
           d=$(mktemp -d)
           cp -r state/. "$d/"
+          # Slot- en tijdelijke bestanden horen bij één runner; nooit meenemen naar de volgende run.
+          find "$d" \( -name 'cycle.lock' -o -name 'cycle-lock.sqlite*' -o -name '*.tmp' \) -delete
           cd "$d"
           git init -q -b data
           git config user.name "edium-btc-bot"

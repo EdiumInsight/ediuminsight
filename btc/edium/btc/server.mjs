@@ -8,13 +8,14 @@ import {collect} from './feed.mjs';
 import {fxStatus} from './fx.mjs';
 import { paths, cycle } from './run.mjs';
 import { BtcStore } from './store.mjs';
+import { readJsonRetry } from './atomic.mjs';
 import { buildReport } from './reports.mjs';
 
 const PORT = Number(process.env.EDIUM_BTC_PORT || 4319);
 const pub = fileURLToPath(new URL('./public/', import.meta.url));
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
 const P = paths();
-let feed;
+let feed, lastStatus = null;
 
 function send(res, status, body, type = 'application/json') {
   res.writeHead(status, { 'Content-Type': type + '; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
@@ -34,14 +35,19 @@ export const server = createServer((req, res) => {
     if (!['127.0.0.1', 'localhost'].some(n => host === `${n}:${PORT}`) || req.headers['sec-fetch-site'] === 'cross-site') return send(res, 403, { error: 'Alleen lokale toegang.' });
     if (req.method !== 'GET') return send(res, 405, { error: 'Alleen lezen.' });
     const url = new URL(req.url, 'http://localhost'), path = url.pathname;
-    if(path==='/api/fx')return fxStatus().then(x=>send(res,200,x)).catch(()=>send(res,503,{error:'Geen actuele OANDA-demo'}));
+    if(path==='/api/fx')return fxStatus().then(x=>send(res,200,x)).catch(e=>send(res,503,{error:e.state==='app'?'FX-app niet bereikbaar':'Geen actuele OANDA-demo',state:e.state??'demo'}));
     if(path==='/api/quote')return send(res,200,feed?.get()??null);
     if(path==='/markets.js')return send(res,200,readFileSync(join(pub,'markets.js')),'text/javascript');
     if (path === '/favicon.ico') { res.writeHead(204); return res.end(); }
     if (path === '/' || path === '/btc.html') return send(res, 200, readFileSync(join(pub, 'btc.html')), types['.html']);
     if (path === '/config.js') return send(res, 200, 'window.EDIUM_STATUS_URL = null;', 'text/javascript');
     if (path === '/btc.js' || path === '/btc.css') return send(res, 200, readFileSync(join(pub, path.slice(1))), types[path.slice(path.lastIndexOf('.'))]);
-    if (path === '/api/btc/status') return existsSync(P.status) ? send(res, 200, JSON.parse(readFileSync(P.status, 'utf8'))) : send(res, 503, { error: 'Nog geen BTC-status: start de runner.' });
+    if (path === '/api/btc/status') {
+      // Kort slot of half bestand: begrensde herpoging. Blijft lezen mislukken, dan de laatst geldige versie met
+      // expliciete melding; de tijden erin (lastRun, lastCandleClose) maken zichtbaar dat ze niet actueel is.
+      try { const st = readJsonRetry(P.status); if (!st) return send(res, 503, { error: 'Nog geen BTC-status: start de runner.' }); lastStatus = st; return send(res, 200, st); }
+      catch (e) { return lastStatus ? send(res, 200, { ...lastStatus, ok: false, readError: e.message }) : send(res, 503, { error: e.message }); }
+    }
     if (path === '/api/btc/report') {
       const type = ['day', 'week', 'month'].includes(url.searchParams.get('period')) ? url.searchParams.get('period') : 'week';
       const S = withStore(s => s.load());
@@ -59,16 +65,24 @@ export const server = createServer((req, res) => {
   } catch (e) { return send(res, 500, { error: e.message }); }
 });
 
+let loopTimer, stopped = false;
 export function start(){
+  stopped = false;
   server.listen(PORT,'127.0.0.1',()=>{
     feed=collect(P.data);
     console.log('Edium lokaal',PORT);
     async function run(){
       try { await cycle({P}); } catch {console.warn('Cyclus niet bevestigd');}
-      setTimeout(run,60000);
+      if (!stopped) loopTimer = setTimeout(run,60000);
     }
     void run();
   });
+  return server;
+}
+// Netjes stoppen (tests, Ctrl+C): geen nieuwe cyclus, feed en database dicht.
+export function stop(){
+  stopped = true; clearTimeout(loopTimer); feed?.close(); feed = null;
+  return new Promise(r => server.close(() => r()));
 }
 
 if(process.argv[1]===fileURLToPath(import.meta.url))start();

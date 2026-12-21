@@ -17,9 +17,12 @@ import { buildReport } from '../edium/btc/reports.mjs';
 import { cycle } from '../edium/btc/run.mjs';
 import { prepare, contextAt, evaluate } from '../edium/btc/strategies.mjs';
 import { atr, rsi, ema } from '../edium/btc/indicators.mjs';
-import { synthetic } from './helpers.mjs';
+import { synthetic, productOk } from './helpers.mjs';
 
 const M = 15 * 60e3, H = 3600e3;
+// Hermetisch: de workflow zet EDIUM_BTC_START voor de echte meetreeks; cycle() leest die bij elke aanroep.
+// Tests die een start nodig hebben zetten hem zelf (zie de cloud-test).
+delete process.env.EDIUM_BTC_START;
 const MON = Date.UTC(2026, 11, 6, 23); // maandag 7 dec 2026 00:00 Amsterdam
 
 // Vlakke 15m-candles rond 40 000, met overschrijvingen per index.
@@ -285,7 +288,7 @@ test('live-broker: transfer-recht stopt; zonder sloten geen order; met sloten pr
 // ---------- runner en server (volledige keten met nep-Coinbase) ----------
 function fakeClient(D) {
   return { hasKey: false,
-    async product() { return { baseIncrement: 1e-8, quoteIncrement: 0.01, baseMinSize: 1e-6, status: 'online', tradingDisabled: false }; },
+    async product() { return productOk({ baseMinSize: 1e-6 }); },   // MARKTEN-02: volledige respons (fixture, geen gedragswijziging)
     async candles(span, a, b) { return D[span].filter(x => x.t >= a && x.t <= b); } };
 }
 test('keten: nep-koers -> cyclus -> opslag -> rapport -> status; STOP-bestand blokkeert', async () => {
@@ -431,6 +434,9 @@ test('runner: verouderd = ontbrekende candle, niet het tijdstip van de run', asy
   assert.equal((await cycle({ P: mk(), client: fakeClient(D), now: close + 12 * 60e3, log: () => {} })).dataStale, false);
   // late run, 27 min na sluiting: de candle daarna had er nog onderweg mogen zijn -> nog vers
   assert.equal((await cycle({ P: mk(), client: fakeClient(D), now: close + 27 * 60e3, log: () => {} })).dataStale, false);
-  // 31 min na sluiting: er ontbreekt een volledige candle -> verouderd
-  assert.equal((await cycle({ P: mk(), client: fakeClient(D), now: close + 31 * 60e3, log: () => {} })).dataStale, true);
+  // 31 min na sluiting: er ontbreekt een volledige candle -> verouderd. Een nog niet gestarte reeks start dan niet
+  // (MARKTEN-01: verwerking wacht op een bevestigde bron); de status meldt het wel.
+  const P3 = mk();
+  await assert.rejects(cycle({ P: P3, client: fakeClient(D), now: close + 31 * 60e3, log: () => {} }), /nog niet gestart/);
+  assert.equal(JSON.parse(readFileSync(P3.status, 'utf8')).dataStale, true);
 });

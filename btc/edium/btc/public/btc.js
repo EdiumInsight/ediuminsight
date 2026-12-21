@@ -12,15 +12,33 @@ const strat = id => ({ none: 'geen', trend: 'Trendvolger', donchian: 'Donchian-u
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 let S = null, fetchError = null, fetchedAt = 0;
 
+// Laatste bevestigde meting (gesloten candle van de laatste foutloze run) en vertraging t.o.v. nu.
+// Staat los van de ticker: een verse koers zegt niets over de actualiteit van de training.
+function measured() {
+  const el = $('measured'); if (!el) return;
+  const t = S ? (S.lastConfirmedClose ?? (S.ok ? S.lastCandleClose : null)) : null;
+  if (!Number.isFinite(t)) { el.textContent = 'Training · geen bevestigde meting'; el.className = 'measured bad'; return; }
+  const lag = Date.now() - t, limit = (window.EDIUM_STATUS_URL ? 1200000 : 180000) + 900000;
+  el.textContent = 'Training t/m ' + tf.format(t) + ' NL · vertraging ' + ago(Math.max(0, lag));
+  el.className = 'measured ' + (lag < 0 || lag > limit || fetchError ? 'warn' : 'ok');
+}
+
 function chips() {
   const now = Date.now(), c = [];
+  measured();
   if (!S) { $('alert').hidden=false; $('alert').textContent='Trainingsresultaten niet beschikbaar.'; $('chips').innerHTML = `<span class="chip bad">Status onbekend${fetchError ? ': ' + esc(fetchError) : ''}</span>`; return; }
   const runAge = now - S.lastRun, dataAge = S.lastCandleClose ? now - S.lastCandleClose : null;
   const stale=!!fetchError||!S.ok||S.dataStale||S.tradingDisabled||!Number.isFinite(runAge)||runAge<0||runAge>(window.EDIUM_STATUS_URL?1200000:180000)||dataAge==null||dataAge<0||dataAge>=1800000;
   const b=S.snapshot?.books?.official;
   const blocked=stale?"Training niet actueel":S.snapshot?.halted?"Gestopt":b?.weekLocked?"Weeklimiet":b?.dayLocked?"Daglimiet":b?.pauseUntil>now?"Verliespauze":S.snapshot?.champion==="none"?"Geen strategie":null;
   c.push(stale?["bad","Laatste meting controleren"]:["ok","Training actief"]);
-  c.push([stale?"warn":"ok","Cyclus "+ago(runAge)+" geleden"]);
+  const late=runAge>(window.EDIUM_STATUS_URL?1200000:180000);
+  c.push([stale?"warn":"ok",(late&&window.EDIUM_STATUS_URL?"GitHub-planning vertraagd · ":late?"Verwerkingscyclus vertraagd · ":"")+"Cyclus "+ago(runAge)+" geleden"]);
+  // MARKTEN-03: uitstel en onvolledige historie expliciet tonen (niet als gezond presenteren).
+  if(S.deferred)c.push(["warn","Verwerking uitgesteld: "+(S.errors?.[0]??"onbekend")]);
+  if(S.history?.holes>0)c.push(["warn","Historie onvolledig ("+S.history.holes+")"]);
+  if(S.history?.waiting?.length)c.push(["ok","Wacht op publicatie "+S.history.waiting.length+" candle(s)"]);
+  if(S.catchupLimit)c.push(["bad","Inhaalgrens overschreden"]);
   c.push([stale?"warn":"ok",dataAge==null?"Candle onbekend":"15m-candle · "+ago(dataAge)+" oud"]);
   c.push(blocked?["warn",blocked]:["ok","Simulatie gereed"]);
   c.push(stale?["warn","Positiestatus onbevestigd"]:b?.position?["ok","Paperpositie open"]:["ok","Geen open positie"]);
@@ -82,11 +100,35 @@ function render() {
   chart();
 }
 
+let checking = false, lastApiCheck = -Infinity;
 async function load() {
-  // Lokaal: /api/btc/status. GitHub Pages: status.json uit de data-branch (window.EDIUM_STATUS_URL in config.js).
-  const url = window.EDIUM_STATUS_URL ? window.EDIUM_STATUS_URL + '?t=' + Date.now() : '/api/btc/status';
-  try { const r = await fetch(url, { cache: 'no-store',signal:AbortSignal.timeout(9000) }); if (!r.ok) throw new Error((await r.json()).error || 'HTTP ' + r.status); const next=await r.json(); if(next.product!=='BTC-EUR'||next.snapshot?.mode!=='paper'||!next.snapshot?.books?.official||!Number.isFinite(next.lastRun)) throw Error('Onbevestigde simulatie'); S=next; fetchError = null; fetchedAt = Date.now(); }
-  catch (e) { fetchError = e.message; }
+  if (checking) return;
+  checking = true;
+  try {
+    const url = window.EDIUM_STATUS_URL;
+    const valid = x => x?.product === 'BTC-EUR' && x.snapshot?.mode === 'paper' &&
+      x.snapshot.books?.official && Number.isFinite(x.lastRun) && x.lastRun <= Date.now() + 30000;
+    async function read(path, headers) {
+      try {
+        const r = await fetch(path, {headers, cache:'no-store', redirect:'error', signal:AbortSignal.timeout(9000)});
+        if (r.ok) { const data = await r.json(); if (valid(data)) return data; }
+      } catch {}
+      return null;
+    }
+    let next = await read(url ? url + '?t=' + Date.now() : '/api/btc/status');
+    // Pages can lag behind the data branch. Limit unauthenticated API requests.
+    const repo = url && /^https:\/\/raw\.githubusercontent\.com\/([\w.-]+\/[\w.-]+)\/data\/data\/btc\/status\.json$/.exec(url);
+    if (repo && (!next || Date.now()-next.lastRun > 1200000 || next.lastRun < S?.lastRun)
+        && Date.now()-lastApiCheck >= 300000) {
+      lastApiCheck = Date.now();
+      const head = await read('https://api.github.com/repos/'+repo[1]+'/contents/data/btc/status.json?ref=data',
+        {Accept:'application/vnd.github.raw+json'});
+      if (head && (!next || head.lastRun > next.lastRun)) next = head;
+    }
+    if (!next) throw Error('Geen bevestigde BTC-status');
+    if (!S || next.lastRun >= S.lastRun) { S = next; fetchedAt = Date.now(); fetchError = null; }
+  } catch (e) { fetchError = e.message; }
+  finally { checking = false; }
   render();
 }
 load(); setInterval(load, 30e3); setInterval(chips, 5e3);

@@ -77,10 +77,17 @@ export class CoinbaseClient {
   }
 
   // ----- publiek -----
+  // Ruwe velden zonder aannames: ontbreekt een veld, dan null (niet 'false' of 0). Beoordeling in productCheck().
   async product() {
     const p = await this.request('GET', `/market/products/${this.productId}`);
-    return { price: +p.price, baseIncrement: +p.base_increment, quoteIncrement: +p.quote_increment,
-      baseMinSize: +p.base_min_size, status: p.status, tradingDisabled: !!p.trading_disabled };
+    const num = v => (v === '' || v == null || !Number.isFinite(+v) || +v <= 0 ? null : +v);
+    const bool = v => (typeof v === 'boolean' ? v : null);
+    if (!p || typeof p !== 'object') return null;
+    return { productId: typeof p.product_id === 'string' ? p.product_id : null, price: num(p.price),
+      baseIncrement: num(p.base_increment), quoteIncrement: num(p.quote_increment), baseMinSize: num(p.base_min_size),
+      status: typeof p.status === 'string' ? p.status : null, tradingDisabled: bool(p.trading_disabled),
+      isDisabled: bool(p.is_disabled), cancelOnly: bool(p.cancel_only), viewOnly: bool(p.view_only),
+      limitOnly: bool(p.limit_only), postOnly: bool(p.post_only), auctionMode: bool(p.auction_mode) };
   }
 
   async bestBidAsk() {
@@ -147,4 +154,21 @@ export function futuresBracketOrderBody({ clientOrderId, product = 'BIP-20DEC30-
     : { market_market_ioc: { base_size: String(contracts) } };
   return { client_order_id: clientOrderId, product_id: product, side: d > 0 ? 'BUY' : 'SELL', order_configuration,
     attached_order_configuration: { trigger_bracket_gtc: { limit_price: px(target), stop_trigger_price: px(stop) } } };
+}
+
+// MARKTEN-02: product alleen bruikbaar als het expliciet online en verhandelbaar bevestigd is.
+// Geeft null bij een geldige bevestiging, anders een leesbare reden. Ontbrekend, leeg of null telt als niet bevestigd.
+export function productCheck(pr, product = 'BTC-EUR') {
+  if (!pr || typeof pr !== 'object') return 'Productrespons ontbreekt';
+  if (pr.productId !== product) return `Productrespons onvolledig of ander product (${pr.productId ?? 'geen product_id'})`;
+  if (pr.status !== 'online') return `Productstatus niet bevestigd (${pr.status == null ? 'ontbreekt' : pr.status === '' ? 'leeg' : pr.status})`;
+  if (pr.tradingDisabled !== false) return pr.tradingDisabled === true ? 'Handel uitgeschakeld' : 'Handelsstatus ontbreekt of ongeldig';
+  for (const [k, label] of [['isDisabled', 'product uitgeschakeld'], ['cancelOnly', 'alleen annuleren'], ['viewOnly', 'alleen bekijken'],
+    ['limitOnly', 'alleen limietorders'], ['postOnly', 'alleen post-only'], ['auctionMode', 'veilingmodus']]) {
+    if (pr[k] === true) return 'Product beperkt: ' + label;
+    if (pr[k] !== false) return `Handelsstatus onvolledig (${k} ontbreekt)`;
+  }
+  for (const k of ['baseIncrement', 'quoteIncrement', 'baseMinSize'])
+    if (!(Number.isFinite(pr[k]) && pr[k] > 0)) return `Productrespons onvolledig (${k})`;
+  return null;
 }

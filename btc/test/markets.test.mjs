@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fxView} from '../edium/btc/fx.mjs';
+import {fxView,fxReadiness} from '../edium/btc/fx.mjs';
 import {parseTick} from '../edium/btc/feed.mjs';
 import {processBars,newEngine} from '../edium/btc/engine.mjs';
 import {config} from '../edium/btc/config.mjs';
@@ -30,4 +30,28 @@ test("No pending entry during blocked cycle",()=>{
   assert.equal(S.books.official.position,null);
   assert.ok(!r.events.some(e=>e.type==="order"));
  }
+});
+
+test("MARKTEN-04: gereedheid per stap; onbekend of tegenstrijdig is nooit groen",()=>{
+ const base={fresh:true,stopped:false,mode:"Automatische demo",nextBudget:5,openRiskReason:null,signals:[{bid:1,ask:1.0001,time:now-1000}],
+  confirmation:{fresh:true},trading:{entriesAllowed:true,calendar:{ready:true}}};
+ // MARKTEN-04: zonder volledige gereedheid van de backend is niets groen; onbekend blokkeert (eerder: blokkeerde niet).
+ const r=fxReadiness(base,now);
+ assert.equal(Object.keys(r).length,9); assert.equal(r.marketScheduledOpen.ok,null); assert.equal(r.entriesAllowed.ok,false);
+ assert.match(r.entriesAllowed.detail,/^onbekend: /);
+ for(const over of [{fresh:false},{signals:[]},{nextBudget:null},{trading:{entriesAllowed:true,calendar:{ready:false}}},{stopped:true},{mode:"Alleen lezen"},{trading:{entriesAllowed:false,calendar:{ready:true},blockReason:"Wacht op marktopening"}}])
+  assert.equal(fxReadiness({...base,...over},now).entriesAllowed.ok,false,JSON.stringify(over));
+ const green={ok:true,detail:"x"},steps=Object.fromEntries(["marketScheduledOpen","brokerConnected","positionsConsistent","historyComplete","pricesFresh","riskComputable","calendarValid","demoAllowed"].map(k=>[k,green]));
+ const full={...base,readiness:{...steps,entriesAllowed:green}};
+ assert.equal(fxReadiness(full,now).entriesAllowed.ok,true,"alles aantoonbaar geldig en eensluidend");
+ // Codex unknown.mjs: ontbrekende, null of onbekende stap telt nooit als geldig.
+ for(const x of [undefined,{ok:null},{ok:"ja"},{ok:1},{detail:"zonder ok"}])
+  assert.equal(fxReadiness({...full,readiness:{...full.readiness,marketScheduledOpen:x}},now).entriesAllowed.ok,false,JSON.stringify(x));
+ // Tegenstrijdig: trading zegt ja, readiness nee (of omgekeerd) -> geen vrijgave, met expliciete reden.
+ const c1=fxReadiness({...full,readiness:{...full.readiness,entriesAllowed:{ok:false,detail:"x"}}},now);
+ assert.equal(c1.entriesAllowed.ok,false); assert.match(c1.entriesAllowed.detail,/tegenstrijdig/);
+ const c2=fxReadiness({...full,trading:{...full.trading,entriesAllowed:false}},now);
+ assert.equal(c2.entriesAllowed.ok,false); assert.match(c2.entriesAllowed.detail,/tegenstrijdig/);
+ const backend={...full,readiness:{...full.readiness,marketScheduledOpen:{ok:false,detail:"dagelijkse onderbreking"},entriesAllowed:{ok:false,detail:"x"}},trading:{...full.trading,entriesAllowed:false}};
+ const b=fxReadiness(backend,now); assert.equal(b.marketScheduledOpen.ok,false); assert.equal(b.entriesAllowed.ok,false);
 });

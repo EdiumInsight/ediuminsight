@@ -341,7 +341,8 @@ export function processBars(S, data, now, cfg = base, opts = {}) {
     for (const b of Object.values(S.books)) for (const tr of stepBook(b, bar, cfg)) events.push({ type: 'trade', ...tr });
     S.lastT = bar.t; S.lastClose = bar.c; processed++;
     const close = bar.t + M15;
-    if (!opts.blocked && missing===0 && close % H1 === 0) for (const d of decide(S, P, close, cfg, opts.evaluate)) events.push({ type: 'order', ...d });
+    // MARKTEN-03: geen beslissing op grenzen waarvan H1/H4/D1-invoer ontbreekt (opts.noDecision, zie history.mjs).
+    if (!opts.blocked && missing===0 && close % H1 === 0 && !opts.noDecision?.has(close)) for (const d of decide(S, P, close, cfg, opts.evaluate)) events.push({ type: 'order', ...d });
   }
   return { processed, events };
 }

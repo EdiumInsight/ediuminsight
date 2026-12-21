@@ -21,3 +21,10 @@ export function synthetic({ days = 260, start = Date.UTC(2026, 0, 5), price = 40
   }
   return { m15, h1: aggregate(m15, M, 3600e3), d1: aggregate(m15, M, 86400e3) };
 }
+
+// Productrespons zoals CoinbaseClient.product() die teruggeeft bij een echte, geldige Coinbase-respons
+// (velden vastgelegd op 20-12-2026, zie MARKTEN-02 bewijs/coinbase-product-btc-eur-2026-12-20.json).
+export function productOk(over = {}) {
+  return { productId: 'BTC-EUR', price: 43961.47, baseIncrement: 1e-8, quoteIncrement: 0.01, baseMinSize: 1e-8, status: 'online',
+    tradingDisabled: false, isDisabled: false, cancelOnly: false, viewOnly: false, limitOnly: false, postOnly: false, auctionMode: false, ...over };
+}

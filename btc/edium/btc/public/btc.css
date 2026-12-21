@@ -56,3 +56,8 @@ h1,.sectionhead h2{font:normal 42px/1.1 Georgia;margin:0 0 6px;letter-spacing:-.
 @media(max-width:900px){.top{gap:10px;padding-top:10px}.brand{margin-right:auto}nav{order:5;width:100%;justify-content:space-between;gap:6px}nav a{padding:8px 0}.markets{grid-template-columns:1fr}.hero svg{display:none}.hero{padding-bottom:10px}}
 @media(max-width:600px){.cards{grid-template-columns:1fr}.brand{font-size:22px}.hero h1{font-size:32px}#clock,.coin{display:none}.sectionhead h2 span{display:block;margin:4px 0}.markets a{padding:12px}.right strong{font-size:16px}.sectionhead{flex-wrap:wrap}.card{padding:12px}small{font-size:12px}}
 .overview.noFx #fxPanel{display:none}
+
+.measured.warn{color:var(--warn)}.measured.bad{color:var(--bad)}
+
+/* MARKTEN-04: gereedheidsstappen; onbekend is nooit groen */
+#fxReady li[data-state=ok]{color:var(--good)}#fxReady li[data-state=blok]{color:var(--bad)}#fxReady li[data-state=onbekend]{color:var(--warn)}

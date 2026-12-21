@@ -1,3 +1,4 @@
+import { publish } from './ownership.mjs';
 // Opslag van de BTC-module: één SQLite-bestand, los van de FX-data.
 // Engine-toestand, candles en gebeurtenissen; schrijven in één transactie.
 import { mkdirSync } from 'node:fs';
@@ -25,7 +26,7 @@ export class BtcStore {
 
   tx(fn) {
     this.db.exec('BEGIN IMMEDIATE');
-    try { const r = fn(); this.db.exec('COMMIT'); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
+    try { const r = fn(); publish(() => this.db.exec('COMMIT')); return r; } catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
 
   save(state, events = [], at = Date.now()) {
@@ -44,6 +45,10 @@ export class BtcStore {
       .map(r => ({ t: Number(r.t), o: r.o, h: r.h, l: r.l, c: r.c, v: r.v }));
   }
 
+  firstCandle(span) {
+    const r = this.db.prepare('SELECT min(t) AS t FROM candles WHERE span=?').get(span);
+    return r?.t != null ? Number(r.t) : null;
+  }
   lastCandle(span) {
     const r = this.db.prepare('SELECT max(t) AS t FROM candles WHERE span=?').get(span);
     return r?.t != null ? Number(r.t) : null;

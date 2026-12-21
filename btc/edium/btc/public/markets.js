@@ -35,7 +35,7 @@ function draw(d){
  const money=v=>Number.isFinite(v)?v.toLocaleString("nl-NL",{minimumFractionDigits:2,maximumFractionDigits:2})+" "+(d.currency||""):"—";
  put("fxMeta",d?"MT5 demo · "+tf.format(d.at):cloud?"MT5 · privéomgeving":"MT5 · geen verse bevestiging");
  put("fxTop",d?money(d.open):"—");put("fxSub",d?"Open botresultaat":"Demo");
- put("fxInfo",d?d.reasons.join(" · ")||"Demo bevestigd":cloud?"Rekening en valutakoersen zijn privé. Open Edium Markten op de pc of privéserver voor de OANDA-demo.":"Geen bevestigde OANDA-demo. Controleer de FX-app en de verbinding met MT5. Posities en bescherming zijn onbekend.");
+ put("fxInfo",d?d.reasons.join(" · ")||"Demo bevestigd":cloud?"Rekening en valutakoersen zijn privé. Open Edium Markten op de pc of privéserver voor de OANDA-demo.":fxState==="app"?"FX-app niet bereikbaar (server 4318). Posities en bescherming zijn onbekend.":"Geen bevestigde OANDA-demo. Controleer de FX-app en de verbinding met MT5. Posities en bescherming zijn onbekend.");
  $("fxCards").replaceChildren(...[["Demovermogen",money(d?.equity)],["Bot · gerealiseerd",money(d?.net)],["Bot · open",money(d?.open)],["Bescherming",d?.protection||"Onbekend"]].map(([label,v])=>{
  const a=document.createElement("article");a.className="card";const h=document.createElement("h2");h.textContent=label;a.append(h,v);return a;
  }));
@@ -47,9 +47,19 @@ function draw(d){
  if(!d?.quotes?.length)$("fxQuotes").insertRow().insertCell().textContent="Geen bevestigde koersen";
  put("fxPositions",d?.positions?d.positions.map(p=>[p.symbol,p.side,money(p.profit),"SL "+p.sl,"TP "+p.tp].join(" · ")).join("\n")||"Geen botposities":"Onbekend");
 }
+const READY=[["marketScheduledOpen","Markt volgens contractschema open"],["brokerConnected","Broker verbonden en handelstoestemming"],["positionsConsistent","Posities, orders en bescherming bevestigd"],["historyComplete","Historie volledig"],["pricesFresh","Actuele koersen"],["riskComputable","Risico berekenbaar"],["calendarValid","Nieuwskalender geldig"],["demoAllowed","Automatische demo toegestaan"],["entriesAllowed","Instap toegestaan"]];
+let fxState=null;
+function ready(d){
+ $("fxReady").replaceChildren(...READY.map(([k,label])=>{
+  const x=d?.readiness?.[k],li=document.createElement("li");
+  li.textContent=(x?.ok===true?"✓ ":x?.ok===false?"✕ ":"? ")+label+" · "+(x?x.detail:cloud?"privé":fxState==="app"?"FX-app niet bereikbaar":"onbekend");li.dataset.state=x?.ok===true?"ok":x?.ok===false?"blok":"onbekend";
+  return li;
+ }));
+}
 async function forex(){
- const d=cloud?null:await read("/api/fx").catch(()=>null);
- draw(fresh(d?.at,45000)?d:null);
+ let d=null;fxState=null;
+ if(!cloud){try{const r=await fetch("/api/fx",{cache:"no-store",signal:AbortSignal.timeout(4000)});const j=await r.json();if(r.ok)d=j;else fxState=j.state}catch{fxState="app"}}
+ draw(fresh(d?.at,45000)?d:null);ready(fresh(d?.at,45000)?d:null);lastFx=fresh(d?.at,45000)?d:null;environment();
 }
 function page(){
  const key=location.hash.slice(1),title=({bitcoin:"Bitcoin",forex:"Forex",analyse:"Resultaten"})[key]||"Overzicht";
@@ -58,7 +68,11 @@ function page(){
  for(const a of document.querySelectorAll("nav a"))a.classList.toggle("active",a.textContent===title);
  if(key==="analyse")$("analysis").scrollIntoView();else scrollTo(0,0);
 }
-put("environment",(cloud?"GitHub Pages · openbare simulatie":"Privé · lokale training")+" · Geen echte orders");
+// MARKTEN-04: expliciete omgeving. Cloud (privé, centrale omgeving), Lokaal, Openbaar (GitHub Pages), altijd alleen lezen.
+const ENV=window.EDIUM_ENV==="cloud"?"Cloud · centrale omgeving":cloud?"Openbaar · GitHub Pages":"Lokaal";let lastFx=null;
+function environment(){const off=!navigator.onLine||(!cloud&&fxState==="app"&&window.EDIUM_ENV==="cloud");
+ put("environment",[off?"Offline":ENV,"Alleen lezen","BTC paper",lastFx?.stopped?"FX gepauzeerd":lastFx?"FX demo":"FX onbekend","Geen echte orders"].join(" · "));}
+environment();addEventListener("online",environment);addEventListener("offline",environment);
 if(cloud){$("openFx").href="http://127.0.0.1:4319/#forex";put("openFx","Open lokale versie ↗");connect()}
 $("refresh").onclick=()=>{load();price();forex()};
 addEventListener("hashchange",page);page();clock();price();forex();
