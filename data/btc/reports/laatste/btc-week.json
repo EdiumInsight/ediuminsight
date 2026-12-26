@@ -1,0 +1,148 @@
+{
+  "generatedAt": "2026-12-26T14:21:09.297Z",
+  "module": "edium-btc",
+  "version": "btc-1.3.3",
+  "btc": {
+    "mode": "paper",
+    "product": "BTC-EUR",
+    "market": "futures",
+    "period": {
+      "type": "week",
+      "label": "week van 2026-12-21",
+      "from": "2026-12-20T23:00:00.000Z",
+      "to": "2026-12-27T23:00:00.000Z",
+      "tz": "Europe/Amsterdam",
+      "weeks": 1
+    },
+    "portfolio": {
+      "start_eur": 1000,
+      "end_eur": 979.79,
+      "pnl_eur": -20.21,
+      "pnl_pct": -2.02,
+      "realized_eur": -20.21,
+      "unrealized_eur": 0,
+      "fees_eur": 0.48,
+      "slippage_eur": 0.2,
+      "max_dd_pct": 3.01,
+      "per_week": [
+        {
+          "week": "2026-12-21",
+          "pnl": -20.21,
+          "pct": -2.02,
+          "strategy": "trend",
+          "partial": false
+        }
+      ]
+    },
+    "benchmark_buy_hold": {
+      "pnl_eur": 72.11,
+      "pnl_pct": 7.21
+    },
+    "vs_benchmark_eur": -92.32,
+    "trades": {
+      "count": 1,
+      "wins": 0,
+      "win_rate": 0,
+      "profit_factor": 0,
+      "expectancy_eur": -20.21,
+      "avg_r": -1.01,
+      "avg_win_eur": null,
+      "avg_loss_eur": 20.21
+    },
+    "trade_list": [
+      {
+        "id": "official-1797825600000",
+        "strategie": "trend",
+        "versie": "1.0.0",
+        "richting": "short",
+        "hefboom": 0.47,
+        "funding_eur": 0.24,
+        "instap": "2026-12-21 05:00",
+        "instap_prijs": 42640.53,
+        "hoeveelheid": 0.011114830000000001,
+        "sl": 44376.1,
+        "tp": 38292.61,
+        "uitstap": "2026-12-22 22:00",
+        "uitstap_prijs": 44393.85,
+        "reden": "Stop-loss",
+        "kosten_eur": 0.48,
+        "netto_eur": -20.21,
+        "r": -1.01
+      }
+    ],
+    "sl_tp_check": {
+      "all_have_sl_tp": true,
+      "violations": []
+    },
+    "strategy": {
+      "champion": "trend",
+      "version": "1.0.0",
+      "last_change": {
+        "t": 1797807600000,
+        "from": "trend",
+        "to": "trend",
+        "log": [
+          "donchian: uitgesloten (zie BTC-OPT-02)",
+          "meanrev: afgewezen (pas 1 schaduwweken (min. 4); 0 trades (min. 30); profit factor n.b. (min. 1.2); Sortino n.b. niet hoger dan champion n.b.)",
+          "squeeze: uitgesloten (zie BTC-OPT-02)",
+          "champion blijft trend"
+        ]
+      }
+    },
+    "shadow": [
+      {
+        "id": "trend",
+        "naam": "Trendvolger",
+        "versie": "1.0.0",
+        "pnl_eur": -20.21,
+        "pnl_pct": -2.02,
+        "trades": 1,
+        "profit_factor": 0
+      },
+      {
+        "id": "donchian",
+        "naam": "Donchian-uitbraak",
+        "versie": "1.0.0",
+        "pnl_eur": 12.8,
+        "pnl_pct": 1.28,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "meanrev",
+        "naam": "Mean reversion",
+        "versie": "1.0.0",
+        "pnl_eur": 0,
+        "pnl_pct": 0,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "squeeze",
+        "naam": "Volatiliteitsuitbraak",
+        "versie": "1.0.0",
+        "pnl_eur": 41.63,
+        "pnl_pct": 4.16,
+        "trades": 2,
+        "profit_factor": 77.94
+      }
+    ],
+    "open_position": null,
+    "last_decision": {
+      "t": "2026-12-26 15:00",
+      "action": "WACHT",
+      "reason": "Wacht op slot van 4u-candle; short: Wacht op slot van 4u-candle",
+      "measured": {},
+      "regime": {
+        "state": "zijwaarts",
+        "atrPercentile": 0.2222222222222222,
+        "adx": 15.898570020941362
+      }
+    },
+    "refused_signals": 0,
+    "risk_events": [],
+    "incidents": [],
+    "data_gaps_total": 7,
+    "halted": null
+  }
+}
