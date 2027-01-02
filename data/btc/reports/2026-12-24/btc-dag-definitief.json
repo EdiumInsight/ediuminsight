@@ -1,0 +1,118 @@
+{
+  "generatedAt": "2026-12-24T23:00:00.000Z",
+  "module": "edium-btc",
+  "version": "btc-1.3.3",
+  "btc": {
+    "mode": "paper",
+    "product": "BTC-EUR",
+    "market": "spot",
+    "period": {
+      "type": "day",
+      "label": "2026-12-24",
+      "from": "2026-12-23T23:00:00.000Z",
+      "to": "2026-12-24T23:00:00.000Z",
+      "tz": "Europe/Amsterdam"
+    },
+    "portfolio": {
+      "start_eur": 979.79,
+      "end_eur": 979.79,
+      "pnl_eur": 0,
+      "pnl_pct": 0,
+      "realized_eur": 0,
+      "unrealized_eur": 0,
+      "fees_eur": 0,
+      "slippage_eur": 0,
+      "max_dd_pct": 0
+    },
+    "benchmark_buy_hold": {
+      "pnl_eur": 40.84,
+      "pnl_pct": 3.99
+    },
+    "vs_benchmark_eur": -40.84,
+    "trades": {
+      "count": 0,
+      "wins": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "expectancy_eur": null,
+      "avg_r": null,
+      "avg_win_eur": null,
+      "avg_loss_eur": null
+    },
+    "trade_list": [],
+    "sl_tp_check": {
+      "all_have_sl_tp": true,
+      "violations": []
+    },
+    "strategy": {
+      "champion": "trend",
+      "version": "1.0.0",
+      "last_change": {
+        "t": 1797807600000,
+        "from": "trend",
+        "to": "trend",
+        "log": [
+          "donchian: uitgesloten (zie BTC-OPT-02)",
+          "meanrev: afgewezen (pas 1 schaduwweken (min. 4); 0 trades (min. 30); profit factor n.b. (min. 1.2); Sortino n.b. niet hoger dan champion n.b.)",
+          "squeeze: uitgesloten (zie BTC-OPT-02)",
+          "champion blijft trend"
+        ]
+      }
+    },
+    "shadow": [
+      {
+        "id": "trend",
+        "naam": "Trendvolger",
+        "versie": "1.0.0",
+        "pnl_eur": 0,
+        "pnl_pct": 0,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "donchian",
+        "naam": "Donchian-uitbraak",
+        "versie": "1.0.0",
+        "pnl_eur": 18.47,
+        "pnl_pct": 1.86,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "meanrev",
+        "naam": "Mean reversion",
+        "versie": "1.0.0",
+        "pnl_eur": 0,
+        "pnl_pct": 0,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "squeeze",
+        "naam": "Volatiliteitsuitbraak",
+        "versie": "1.0.0",
+        "pnl_eur": 22.15,
+        "pnl_pct": 2.24,
+        "trades": 0,
+        "profit_factor": null
+      }
+    ],
+    "open_position": null,
+    "last_decision": {
+      "t": "2026-12-25 02:00",
+      "action": "WACHT",
+      "reason": "Wacht op slot van 4u-candle; short: Wacht op slot van 4u-candle",
+      "measured": {},
+      "regime": {
+        "state": "trend",
+        "atrPercentile": 0.4847222222222222,
+        "adx": 25.09707175074459
+      }
+    },
+    "refused_signals": 0,
+    "risk_events": [],
+    "incidents": [],
+    "data_gaps_total": 7,
+    "halted": null
+  }
+}

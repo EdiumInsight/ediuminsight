@@ -1,0 +1,108 @@
+{
+  "generatedAt": "2026-12-20T22:50:27.223Z",
+  "module": "edium-btc",
+  "version": "btc-1.3.0",
+  "btc": {
+    "mode": "paper",
+    "product": "BTC-EUR",
+    "market": "futures",
+    "period": {
+      "type": "day",
+      "label": "2026-12-20",
+      "from": "2026-12-19T23:00:00.000Z",
+      "to": "2026-12-20T23:00:00.000Z",
+      "tz": "Europe/Amsterdam"
+    },
+    "portfolio": {
+      "start_eur": 1000,
+      "end_eur": 1000,
+      "pnl_eur": 0,
+      "pnl_pct": 0,
+      "realized_eur": 0,
+      "unrealized_eur": 0,
+      "fees_eur": 0,
+      "slippage_eur": 0,
+      "max_dd_pct": 0
+    },
+    "benchmark_buy_hold": {
+      "pnl_eur": -21.34,
+      "pnl_pct": -2.15
+    },
+    "vs_benchmark_eur": 21.34,
+    "trades": {
+      "count": 0,
+      "wins": 0,
+      "win_rate": null,
+      "profit_factor": null,
+      "expectancy_eur": null,
+      "avg_r": null,
+      "avg_win_eur": null,
+      "avg_loss_eur": null
+    },
+    "trade_list": [],
+    "sl_tp_check": {
+      "all_have_sl_tp": true,
+      "violations": []
+    },
+    "strategy": {
+      "champion": "trend",
+      "version": "1.0.0",
+      "last_change": null
+    },
+    "shadow": [
+      {
+        "id": "trend",
+        "naam": "Trendvolger",
+        "versie": "1.0.0",
+        "pnl_eur": 0,
+        "pnl_pct": 0,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "donchian",
+        "naam": "Donchian-uitbraak",
+        "versie": "1.0.0",
+        "pnl_eur": 0,
+        "pnl_pct": 0,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "meanrev",
+        "naam": "Mean reversion",
+        "versie": "1.0.0",
+        "pnl_eur": 0,
+        "pnl_pct": 0,
+        "trades": 0,
+        "profit_factor": null
+      },
+      {
+        "id": "squeeze",
+        "naam": "Volatiliteitsuitbraak",
+        "versie": "1.0.0",
+        "pnl_eur": 8.01,
+        "pnl_pct": 0.8,
+        "trades": 0,
+        "profit_factor": null
+      }
+    ],
+    "open_position": null,
+    "last_decision": {
+      "t": "2026-12-20 23:00",
+      "action": "WACHT",
+      "reason": "Wacht op slot van 4u-candle; short: Wacht op slot van 4u-candle",
+      "measured": {},
+      "regime": {
+        "state": "zijwaarts",
+        "atrPercentile": 0.2375,
+        "adx": 17.446678909459003
+      }
+    },
+    "refused_signals": 0,
+    "risk_events": [],
+    "incidents": [],
+    "data_gaps_total": 7,
+    "halted": null
+  }
+}
